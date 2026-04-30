@@ -17,6 +17,7 @@ This page is a full feature map of the project: bot, website, API, scheduler, wo
 | [Search presets](#search-presets) | `/search_presets` | Save and rerun search configurations |
 | [Schedule discovery](#schedule-discovery) | `/schedule` | Search group/lecturer/room and view day or week schedule |
 | [Personal aggregated schedule](#personal-aggregated-schedule) | `/myschedule` | Combined view across active subscriptions with filters |
+| [Calendar sync setup](#calendar-sync-setup) | `/calendar_sync`, `/start calendar_sync` | Open the bot-owned personal iCal setup flow |
 | [Settings center](#settings-center) | `/settings` | Personal/group settings, subscriptions, short names, privacy |
 | [Rendering tools](#rendering-tools) | `/latex`, `/mermaid` | Render formulas and diagrams |
 | [Short-name suggestions](#short-name-suggestions) | `/offershorter` | User suggestion flow with admin moderation |
@@ -26,17 +27,17 @@ This page is a full feature map of the project: bot, website, API, scheduler, wo
 
 | Feature | Entry point | Purpose |
 | --- | --- | --- |
-| [Auth and account sessions](#auth-and-account-sessions) | `/login` + navbar auth actions | Sign in via Telegram or password, persist user profile |
+| [Public auth deprecation](#public-auth-deprecation) | `/login`, `/register` | Explain that public web auth moved to Telegram and keep JWT off the public site |
 | [Shared navbar and i18n](#shared-navbar-and-i18n) | `main_site_frontend/js/navbar.js` | Cross-page navigation, EN/RU translations, command palette |
 | [Global dark theme](#global-dark-theme) | public website navbar + `<head>` theme init | Site-wide light/dark mode, persisted per browser |
 | [Legal pages](#legal-pages) | `/privacy`, `/terms` | Public policy and terms pages available without auth |
 | [Frontend Tailwind build](#frontend-tailwind-build) | `npm run build:tailwind` | Production CSS generation for static and FastAPI pages |
-| [Telegram Mini Apps](#telegram-mini-apps) | Bot Web App buttons + `/schedule`, `/studio` | Launch schedule and Studio inside Telegram with signed auth |
+| [Telegram Mini Apps](#telegram-mini-apps) | Bot Web App button + `/schedule` | Launch the stateless schedule page inside Telegram |
 | [PWA install and offline shell](#pwa-install-and-offline-shell) | `site.webmanifest`, `service-worker.js` | Installable frontend with cached app shell |
 | [Schedule page](#schedule-page) | `/schedule` | Unified schedule search, filters, calendar nav, offline awareness |
-| [Calendar sync panel](#calendar-sync-panel) | Schedule page calendar section | Manage private iCal feeds and website sync profiles |
-| [Stats dashboard](#stats-dashboard) | `/stats` (admin) | Live and REST analytics, degradations, drill-downs |
-| [Studio page](#studio-page) | `/studio` | Document compile, project files, exports, send to Telegram |
+| [Calendar sync bot handoff](#calendar-sync-bot-handoff) | Schedule page calendar section + `/calendar_sync` | Send users to the bot for personal calendar links |
+| [Stats dashboard](#stats-dashboard) | `admin.ivantishchenko.ru` | Admin analytics moved off the public site |
+| [Studio page](#studio-page) | `/studio` | Deprecated public Studio page with bot/admin-contour handoff |
 | [Runtime API base and popup UX](#runtime-api-base-and-popup-ux) | `runtime_config.js`, `ui_utils.js` | Environment-specific API host and unified notifications |
 
 ### API Features
@@ -44,11 +45,11 @@ This page is a full feature map of the project: bot, website, API, scheduler, wo
 | Feature | Entry point | Purpose |
 | --- | --- | --- |
 | [OpenAPI docs](#openapi-docs) | `/docs` | Branded interactive API docs with auth-aware try-it-out |
-| [Auth API](#auth-api) | `/api/auth/*` | Registration, login, Telegram auth, profile, preferences |
+| [Auth API](#auth-api) | `/api/auth/*` | Disabled public auth endpoints unless explicit feature flags are enabled |
 | [Schedule API](#schedule-api) | `/api/schedule/*` | Search entities, fetch schedule windows, fallback counters |
 | [Stats API](#stats-api) | `/api/stats/*` | Health, profiles, exports, admin messaging, dashboards |
-| [Studio API](#studio-api) | `/api/studio/*` | Project CRUD, compile, assets, zip export, Telegram delivery |
-| [Calendar API](#calendar-api) | `/api/cal/*` | Authorized calendar config + public iCal feeds |
+| [Studio API](#studio-api) | `/api/studio/*` | Public Studio endpoints disabled unless explicitly re-enabled |
+| [Calendar API](#calendar-api) | `/api/cal/*` | Bot-managed iCal feeds; website management endpoints disabled by default |
 | [WebSocket API](#websocket-api) | `/ws/*` | Live stats, bot-log deprecation notice, user-specific update stream |
 
 ### Background, Data, and Ops
@@ -247,6 +248,27 @@ How to use:
 4. Toggle per-type/per-source filters and day/week navigation as needed.
 5. Export iCal or manage personal calendar link from inline actions.
 
+### Calendar Sync Setup
+
+Entry points:
+
+- `/calendar_sync`
+- `/start calendar_sync`
+- The public schedule page button `Настроить синхронизацию с календарями`
+
+What it does:
+
+- Keeps calendar sync setup inside the Telegram bot instead of the public website.
+- Sends the user's personal iCal link, Apple/iOS subscription button, reset action, and calendar instructions from the bot chat.
+- Supports the website deep link `https://t.me/matplobbot?start=calendar_sync`; users who have not completed onboarding finish language/onboarding first, then receive the calendar setup message.
+
+How to use:
+
+1. From the website schedule page, click `Настроить синхронизацию с календарями`.
+2. Or send `/calendar_sync` to the bot.
+3. Copy the HTTPS link for Google Calendar, or use the iOS/Mac button.
+4. Tap `Сбросить ссылку` if the secret URL must be revoked.
+
 ### Settings Center
 
 Command:
@@ -371,34 +393,31 @@ How to use the script:
 
 ## Website Features
 
-### Auth And Account Sessions
+### Public Auth Deprecation
 
 Pages and scripts:
 
 - `main_site_frontend/login.html`
 - `main_site_frontend/register.html`
-- `main_site_frontend/js/auth.js`
+- `main_site_frontend/js/navbar.js`
+- `fastapi_stats_app/routers/auth_router.py`
 
 What it does:
 
-- Supports password login for existing website/admin accounts.
-- Keeps public web-account registration disabled by default with `PUBLIC_REGISTRATION_ENABLED=false`.
-- When public registration is disabled, `POST /api/auth/register` rejects new accounts with `403`.
-- When public registration is disabled, Telegram Login/Mini App auth can still sign in existing linked accounts but cannot auto-create ordinary web accounts; admin IDs from `ADMIN_USER_IDS` can still be provisioned.
-- Supports Telegram auth handoff for accounts that are allowed to exist.
-- Supports Telegram Mini App `initData` auth exchange for in-Telegram launches.
-- Stores bearer token client-side for API calls.
-- Loads `/api/auth/me` for profile and role-aware UI.
-- Applies shared EN/RU i18n toggle to auth page texts (titles, labels, hints, placeholders, buttons).
-- Uses a mobile-optimized auth layout (viewport meta, compact navbar, adaptive spacing for narrow screens).
+- Replaces public login and registration forms with explanatory handoff pages.
+- Removes Telegram Login Widget and `auth.js` from public pages.
+- Clears legacy `jwt_token` and schedule web preferences from public pages on load.
+- Keeps public website navigation stateless: no account menu, no profile fetch, no logout state.
+- Disables `/api/auth/*` by default through `PUBLIC_AUTH_ENABLED=false`.
+- Disables Telegram Login/Mini App token exchange by default through `PUBLIC_TELEGRAM_LOGIN_ENABLED=false`.
+- Leaves `PUBLIC_REGISTRATION_ENABLED=false`; if public auth is disabled, auth endpoints return `410 Gone` before accepting account data.
 
 How to use:
 
-1. Leave `PUBLIC_REGISTRATION_ENABLED=false` in production while public account flows are being updated.
-2. Existing admins can open `/login` directly and sign in with their existing credentials.
-3. To temporarily create an approved account, set `PUBLIC_REGISTRATION_ENABLED=true`, restart the API, create the account through the approved operator workflow, then set it back to `false`.
-4. Use the navbar `EN/RU` switch to change auth page language.
-5. Keep public links to `/login`, `/register`, `/studio`, and `/stats` out of the public navbar until the admin-domain migration is complete.
+1. Keep `PUBLIC_AUTH_ENABLED=false` and `PUBLIC_TELEGRAM_LOGIN_ENABLED=false` on the public API.
+2. Keep `/login` and `/register` out of the navbar.
+3. Send users to `https://t.me/matplobbot` for personal features.
+4. If an operator temporarily re-enables auth, set `PUBLIC_AUTH_ENABLED=true` only for the intended protected deployment and restart FastAPI.
 
 ### Telegram Mini Apps
 
@@ -408,31 +427,24 @@ Files:
 - `bot/keyboards.py`
 - `bot/handlers/base.py`
 - `main_site_frontend/schedule.html`
-- `main_site_frontend/studio.html`
 - `main_site_frontend/js/telegram_webapp.js`
-- `fastapi_stats_app/auth.py`
-- `fastapi_stats_app/routers/auth_router.py`
 
 What it does:
 
-- Adds Telegram Web App launch buttons for `/schedule?tg=1` and `/studio?tg=1` to the bot's private reply/help keyboards.
-- Adds `/studio` as a bot command that opens a Web App launch prompt.
+- Adds a Telegram Web App launch button for `/schedule?tg=1` to the bot's private reply/help keyboards.
 - Uses `PUBLIC_SITE_URL` as the public HTTPS base URL for Telegram Web App buttons.
 - Disables Telegram Web App buttons and logs a warning when `PUBLIC_SITE_URL` does not build HTTPS URLs, preventing Telegram `Bad Request: Only HTTPS links are allowed` errors.
-- Adapts `/schedule` and `/studio` to Telegram viewport, safe-area, color scheme, and theme parameters.
-- Exchanges signed Telegram Mini App `initData` at `/api/auth/telegram/webapp`, rejects stale signatures by `auth_date`, and stores the returned website JWT.
-- Replaces any stale local website JWT inside Telegram with a fresh Mini App token on launch.
-- Lets Studio wait for Mini App auth before redirecting to `/login`.
+- Adapts `/schedule` to Telegram viewport, safe-area, color scheme, and theme parameters.
+- Does not exchange Telegram Mini App `initData` or create a website JWT on public pages.
+- Leaves Studio disabled on the public website until it can be moved to a private/admin or bot-owned surface.
 
 How to use:
 
 1. Set `PUBLIC_SITE_URL` to the public website origin, for example `https://ivantishchenko.ru`.
-2. Start or restart the bot so the reply keyboard and `/studio` command are refreshed.
-3. In a private Telegram chat, tap `Open Schedule` or `Open Studio`.
-4. Use `/schedule?tg=1` or `/studio?tg=1` for direct Mini App testing from Telegram.
-5. Keep `BOT_TOKEN` configured in FastAPI; Mini App signed auth is rejected without it.
-6. Optionally tune `TELEGRAM_WEBAPP_AUTH_MAX_AGE_SECONDS` if the default 24-hour `auth_date` window is too strict for your deployment.
-7. For local `http://localhost:8080` development, use a public HTTPS tunnel or domain before testing Mini App launch buttons in Telegram; otherwise the bot hides those buttons.
+2. Start or restart the bot so the reply keyboard is refreshed.
+3. In a private Telegram chat, tap `Open Schedule`.
+4. Use `/schedule?tg=1` for direct Mini App testing from Telegram.
+5. For local `http://localhost:8080` development, use a public HTTPS tunnel or domain before testing Mini App launch buttons in Telegram; otherwise the bot hides those buttons.
 
 ### PWA Install And Offline Shell
 
@@ -445,17 +457,18 @@ Files:
 
 What it does:
 
-- Makes the static frontend installable with app name, icons, theme colors, start URL, and shortcuts for Schedule and Studio.
+- Makes the static frontend installable with app name, icons, theme colors, start URL, and a Schedule shortcut.
 - Registers a service worker from shared `navbar.js` on pages that load the common frontend shell.
-- Pre-caches the main static pages, shared scripts/styles, icons, Schedule assets, Studio assets, and offline fallback.
+- Pre-caches the main static pages, shared scripts/styles, icons, Schedule assets, and offline fallback.
 - Uses network-first navigation so fresh pages win, then cached pages/offline fallback are used when the network is unavailable.
 - Avoids intercepting same-origin `/api/*` requests so authenticated API calls are not cached by the service worker.
+- Does not runtime-cache deprecated `/login`, `/register`, `/studio`, or `/stats` navigations.
 
 How to use:
 
 1. Open the public site over HTTPS.
 2. Use the browser install prompt or mobile `Add to Home Screen`.
-3. After the first successful online load, reopen `/schedule` or `/studio` from the installed app.
+3. After the first successful online load, reopen `/schedule` from the installed app.
 4. If the network is unavailable, cached shell pages load and uncached navigations fall back to `/offline.html`.
 
 ### Shared Navbar And I18n
@@ -470,14 +483,16 @@ What it does:
 - EN/RU translation dictionary and runtime text updates.
 - Command palette and keyboard shortcuts.
 - Sun/moon theme toggle that persists the selected light/dark theme.
-- Public Telegram bot CTA plus `/privacy` and `/terms` links in desktop and mobile nav.
+- Public Telegram bot CTA.
+- Legal links live in page footers instead of the desktop/mobile navbar.
+- Public pages clear legacy website JWT state instead of rendering account/profile controls.
 
 How to use:
 
 1. Use language switch in navbar.
 2. Use the sun/moon button to toggle the global theme.
 3. Open palette/shortcuts from navbar controls.
-4. Use account menu for logout and profile actions.
+4. Use footer links for `/privacy` and `/terms`.
 
 ### Global Dark Theme
 
@@ -523,13 +538,13 @@ What it does:
 - Publishes public Privacy Policy and Terms of Use pages without authentication.
 - Lists the project operator/contact, Telegram as an external platform, data categories, deletion path, security contact, broadcasts, retention notes, and third-party resources.
 - Frames the web changes as a planned move toward simpler public pages and Telegram-based personal workflows, not as removal of responsibility.
-- Adds footer links on the public landing page and includes legal links in shared desktop/mobile navigation.
+- Adds footer links on public pages; legal links are intentionally not shown as navbar pills.
 - Adds the legal pages to the PWA core cache.
 
 How to use:
 
 1. Open `/privacy` or `/terms` on the public site.
-2. Use the navbar or footer links to move between the two legal pages.
+2. Use footer links to move between the two legal pages.
 3. In the bot, use `/privacy`, `/terms`, or `/developer_info` to open the same documents.
 
 ### Frontend Tailwind Build
@@ -575,7 +590,7 @@ What it does:
 - Includes copy-to-clipboard actions for room/lecturer.
 - Shows source update timestamp and offline/fallback states.
 - Highlights exam-like lessons, including `Семинар+зачет` and `Экзамены`, with the dedicated exam color instead of the regular seminar color.
-- Persists preference state locally and in account preferences when available.
+- Does not use website JWT or account preferences on the public site.
 
 How to use:
 
@@ -584,42 +599,30 @@ How to use:
 3. Pick result and switch day/week context.
 4. Use filters panel to adjust card/table rendering.
 
-### Calendar Sync Panel
+### Calendar Sync Bot Handoff
 
 Files:
 
+- `main_site_frontend/schedule.html`
 - `main_site_frontend/js/calendar_sync.js`
+- `bot/handlers/base.py`
+- `bot/handlers/schedule.py`
+- `bot/keyboards.py`
 
 What it does:
 
-- Shows eligibility based on Telegram linkage. Bot subscriptions are no longer required for website-owned iCal profiles.
-- Manages profile-based iCal feeds:
-- built-in `All classes`
-- built-in `Exams only`
-- custom presets from current schedule page
-- Stores custom presets in the signed-in user's website preferences, so each account keeps its own presets across reloads and browser sessions.
-- Treats custom website profiles as independent calendar sources. Built-in feeds include both active Telegram subscriptions and saved website profiles.
-- Warms the semester schedule cache when a website profile is saved, then the background scheduler keeps these web-only sources refreshed.
-- Supports:
-- expand/collapse panel state
-- copy/reveal/hide URL
-- Apple/Google/Outlook guidance
-- preview and download
-- enable/disable sync
-- rotate secret
-- delete custom preset
-- Shows profile health (event count, next event, cache status, source updated, last access).
-- Adds the last university-site schedule parsing time to every generated iCal event description.
+- Keeps a visible calendar sync block on `/schedule`.
+- The block does not call `/api/cal/subscription`, does not reveal private URLs, and does not store calendar preferences in browser storage.
+- The CTA opens `https://t.me/matplobbot?start=calendar_sync`.
+- The bot accepts that deep link and the explicit `/calendar_sync` command.
+- The bot sends the personal iCal link, iOS/Mac subscribe button, reset button, and setup instructions from the private Telegram chat.
 
 How to use:
 
-1. Sign in and open `/schedule`.
-2. Link the website account to Telegram to generate the private secret link.
-3. Expand `Calendar subscription`.
-4. Open any group, lecturer, or room schedule and use `Save current view` to create a website-only iCal profile.
-5. Select a built-in or custom profile and copy/subscribe to its URL.
-6. Use `Reset link` if URL must be revoked.
-7. Open an event in your calendar app to see when Matplobbot last parsed that source from the university site.
+1. Open `/schedule`.
+2. Click `Настроить синхронизацию с календарями`.
+3. Complete bot onboarding if prompted.
+4. Use the bot message to copy the calendar URL, subscribe on iOS/Mac, or reset the secret link.
 
 ### Stats Dashboard
 
