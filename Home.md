@@ -10,6 +10,7 @@ This page is a full feature map of the project: bot, website, API, scheduler, wo
 | --- | --- | --- |
 | [Onboarding and language](#onboarding-and-language) | `/start` | First-run flow, language selection, and guided intro |
 | [Help and command menu](#help-and-command-menu) | `/help` | Discover commands and open feature entry points |
+| [Legal commands](#legal-commands) | `/privacy`, `/terms`, `/developer_info`, `/delete_my_data` | Open policies, developer contact, and data deletion alias |
 | [Library browser and search](#library-browser-and-search) | `/matp_all`, `/matp_search`, `/favorites` | Browse `matplobblib`, search, and manage favorites |
 | [GitHub notes browser and search](#github-notes-browser-and-search) | `/lec_all`, `/lec_search` | Browse and search linked GitHub Markdown notes |
 | [Unified global search](#unified-global-search) | `/search` | Search library and linked GitHub from one screen |
@@ -28,6 +29,7 @@ This page is a full feature map of the project: bot, website, API, scheduler, wo
 | [Auth and account sessions](#auth-and-account-sessions) | `/login` + navbar auth actions | Sign in via Telegram or password, persist user profile |
 | [Shared navbar and i18n](#shared-navbar-and-i18n) | `main_site_frontend/js/navbar.js` | Cross-page navigation, EN/RU translations, command palette |
 | [Global dark theme](#global-dark-theme) | public website navbar + `<head>` theme init | Site-wide light/dark mode, persisted per browser |
+| [Legal pages](#legal-pages) | `/privacy`, `/terms` | Public policy and terms pages available without auth |
 | [Frontend Tailwind build](#frontend-tailwind-build) | `npm run build:tailwind` | Production CSS generation for static and FastAPI pages |
 | [Telegram Mini Apps](#telegram-mini-apps) | Bot Web App buttons + `/schedule`, `/studio` | Launch schedule and Studio inside Telegram with signed auth |
 | [PWA install and offline shell](#pwa-install-and-offline-shell) | `site.webmanifest`, `service-worker.js` | Installable frontend with cached app shell |
@@ -85,11 +87,27 @@ What it does:
 - `/help` presents command-centered navigation.
 - Supports private and group-aware help behavior.
 - Includes route buttons to major flows (`/schedule`, `/search`, `/search_presets`, etc.).
+- Includes legal/help actions for `/privacy`, `/terms`, `/developer_info`, and `/delete_my_data`.
 
 How to use:
 
 1. Send `/help`.
 2. Tap a feature button or run command directly from menu.
+
+### Legal Commands
+
+Commands:
+
+- `/privacy`: sends the public Privacy Policy link and a short summary of processed data.
+- `/terms`: sends the public Terms of Use link.
+- `/developer_info`: shows operator/developer contact and legal document links.
+- `/delete_my_data`: opens the same irreversible data deletion confirmation used by Settings.
+
+How to use:
+
+1. Send one of the commands in a private chat with the bot.
+2. Use the inline document buttons to open the public pages.
+3. For data deletion, confirm the warning only if you want the bot to remove stored personal data and treat you as a new user.
 
 ### Library Browser And Search
 
@@ -363,8 +381,11 @@ Pages and scripts:
 
 What it does:
 
-- Supports password login/register.
-- Supports Telegram auth handoff.
+- Supports password login for existing website/admin accounts.
+- Keeps public web-account registration disabled by default with `PUBLIC_REGISTRATION_ENABLED=false`.
+- When public registration is disabled, `POST /api/auth/register` rejects new accounts with `403`.
+- When public registration is disabled, Telegram Login/Mini App auth can still sign in existing linked accounts but cannot auto-create ordinary web accounts; admin IDs from `ADMIN_USER_IDS` can still be provisioned.
+- Supports Telegram auth handoff for accounts that are allowed to exist.
 - Supports Telegram Mini App `initData` auth exchange for in-Telegram launches.
 - Stores bearer token client-side for API calls.
 - Loads `/api/auth/me` for profile and role-aware UI.
@@ -373,11 +394,11 @@ What it does:
 
 How to use:
 
-1. Open `/login`.
-2. Open `/register` to create an account when needed.
-3. Use the navbar `EN/RU` switch to change auth page language.
-4. Sign in with Telegram or username/password.
-5. After login, navigate to schedule/studio/stats by role.
+1. Leave `PUBLIC_REGISTRATION_ENABLED=false` in production while public account flows are being updated.
+2. Existing admins can open `/login` directly and sign in with their existing credentials.
+3. To temporarily create an approved account, set `PUBLIC_REGISTRATION_ENABLED=true`, restart the API, create the account through the approved operator workflow, then set it back to `false`.
+4. Use the navbar `EN/RU` switch to change auth page language.
+5. Keep public links to `/login`, `/register`, `/studio`, and `/stats` out of the public navbar until the admin-domain migration is complete.
 
 ### Telegram Mini Apps
 
@@ -449,7 +470,7 @@ What it does:
 - EN/RU translation dictionary and runtime text updates.
 - Command palette and keyboard shortcuts.
 - Sun/moon theme toggle that persists the selected light/dark theme.
-- Admin-only nav item for stats page.
+- Public Telegram bot CTA plus `/privacy` and `/terms` links in desktop and mobile nav.
 
 How to use:
 
@@ -487,6 +508,29 @@ How to use:
 2. Click the sun/moon button next to the language switch.
 3. Or open the command palette and run `Toggle theme` / `Переключить тему`.
 4. The theme changes immediately; on the next reload the selected theme is applied before the body renders.
+
+### Legal Pages
+
+Files:
+
+- `main_site_frontend/privacy.html`
+- `main_site_frontend/terms.html`
+- `main_site_frontend/js/navbar.js`
+- `main_site_frontend/service-worker.js`
+
+What it does:
+
+- Publishes public Privacy Policy and Terms of Use pages without authentication.
+- Lists the project operator/contact, Telegram as an external platform, data categories, deletion path, security contact, broadcasts, retention notes, and third-party resources.
+- Frames the web changes as a planned move toward simpler public pages and Telegram-based personal workflows, not as removal of responsibility.
+- Adds footer links on the public landing page and includes legal links in shared desktop/mobile navigation.
+- Adds the legal pages to the PWA core cache.
+
+How to use:
+
+1. Open `/privacy` or `/terms` on the public site.
+2. Use the navbar or footer links to move between the two legal pages.
+3. In the bot, use `/privacy`, `/terms`, or `/developer_info` to open the same documents.
 
 ### Frontend Tailwind Build
 
